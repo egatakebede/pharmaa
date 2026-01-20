@@ -12,22 +12,23 @@ import { useTranslation } from '../utils/translations';
 
 interface UserAppProps {
   user: User | null;
-  onUserCreate: (name: string, language: 'en' | 'am' | 'om' | 'ti') => void;
+  onUserCreate: (name: string, language: 'en' | 'am' | 'om' | 'ti', inviteCode: string) => void;
   onLogout: () => void;
   messages: Message[];
   onSendMessage: (content: string) => void;
+  onBack?: () => void;
 }
 
 type UserTab = 'home' | 'topics' | 'progress' | 'contact' | 'profile';
 
-export function UserApp({ user, onUserCreate, onLogout, messages, onSendMessage }: UserAppProps) {
+export function UserApp({ user, onUserCreate, onLogout, messages, onSendMessage, onBack }: UserAppProps) {
   const [activeTab, setActiveTab] = useState<UserTab>('home');
   const [showOnboarding, setShowOnboarding] = useState(user ? !user.onboardingComplete : false);
   
   const t = user ? useTranslation(user.language) : useTranslation('en');
 
   if (!user) {
-    return <InviteCodeEntry onSuccess={onUserCreate} />;
+    return <InviteCodeEntry onSuccess={onUserCreate} onBack={onBack} />;
   }
 
   if (showOnboarding) {
