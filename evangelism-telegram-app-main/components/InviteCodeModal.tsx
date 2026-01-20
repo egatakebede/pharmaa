@@ -44,6 +44,8 @@ export function InviteCodeModal({ onClose }: InviteCodeModalProps) {
         <div className="flex items-center justify-between">
           <h2 className="text-gray-900">Generate Invite Code</h2>
           <button
+            type="button"
+            title="Close modal"
             onClick={onClose}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >

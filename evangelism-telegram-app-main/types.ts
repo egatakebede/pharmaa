@@ -27,6 +27,17 @@ export interface Topic {
   published: boolean;
   createdAt: string;
   createdBy: string;
+  reactions?: Record<string, string[]>; // emoji -> user IDs
+  comments?: TopicComment[];
+}
+
+export interface TopicComment {
+  id: string;
+  userId: string;
+  userName: string;
+  content: string;
+  timestamp: string;
+  reactions?: Record<string, string[]>;
 }
 
 export interface InviteCode {

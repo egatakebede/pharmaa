@@ -1,40 +1,91 @@
+import { useState, useEffect } from 'react';
 import { Users, BookOpen, TrendingUp, UserPlus, Clock } from 'lucide-react';
 import { User } from '../types';
 
+type AdminTab = 'dashboard' | 'inbox' | 'topics' | 'users' | 'settings';
+
 interface AdminHomeProps {
   user: User;
+  setActiveTab: (tab: AdminTab) => void;
 }
 
-export function AdminHome({ user }: AdminHomeProps) {
-  const stats = [
+export function AdminHome({ user, setActiveTab }: AdminHomeProps) {
+  const [stats, setStats] = useState({
+    activeUsers: 0,
+    publishedTopics: 0,
+    avgCompletion: 0,
+    pendingInvites: 0,
+  });
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [analyticsSummary, setAnalyticsSummary] = useState({
+    lessonsViewed: 0,
+    quizzesCompleted: 0,
+    topicsCompleted: 0,
+  });
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const [statsResponse, activityResponse, analyticsResponse] = await Promise.all([
+          fetch('/admin/stats', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch('/admin/recent-activity', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch('/admin/analytics-summary', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setStats(statsData);
+        }
+
+        if (activityResponse.ok) {
+          const activityData = await activityResponse.json();
+          setRecentActivity(activityData);
+        }
+
+        if (analyticsResponse.ok) {
+          const analyticsData = await analyticsResponse.json();
+          setAnalyticsSummary(analyticsData);
+        }
+      } catch (error) {
+        console.error('Failed to fetch admin data:', error);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const statCards = [
     {
       label: 'Active Users',
-      value: '24',
-      change: '+3 this week',
+      value: stats.activeUsers,
       icon: Users,
-      color: 'blue'
+      color: 'blue',
     },
     {
       label: 'Published Topics',
-      value: '8',
-      change: '2 drafts',
+      value: stats.publishedTopics,
       icon: BookOpen,
-      color: 'orange'
+      color: 'orange',
     },
     {
       label: 'Avg. Completion',
-      value: '76%',
-      change: '+5% from last month',
+      value: `${Math.round(stats.avgCompletion * 100)}%`,
       icon: TrendingUp,
-      color: 'green'
+      color: 'green',
     },
     {
       label: 'Pending Invites',
-      value: '5',
-      change: '12 sent total',
+      value: stats.pendingInvites,
       icon: UserPlus,
-      color: 'purple'
-    }
+      color: 'purple',
+    },
   ];
 
   const getColorClasses = (color: string) => {
@@ -52,37 +103,6 @@ export function AdminHome({ user }: AdminHomeProps) {
     }
   };
 
-  const recentActivity = [
-    {
-      user: 'Sarah Johnson',
-      action: 'Completed topic',
-      topic: 'Introduction to Faith Sharing',
-      time: '2 hours ago',
-      type: 'completion'
-    },
-    {
-      user: 'Michael Chen',
-      action: 'Started topic',
-      topic: 'The Power of Personal Testimony',
-      time: '5 hours ago',
-      type: 'start'
-    },
-    {
-      user: 'Emma Williams',
-      action: 'Scored 90% on quiz',
-      topic: 'Handling Difficult Questions',
-      time: '1 day ago',
-      type: 'quiz'
-    },
-    {
-      user: 'New User',
-      action: 'Signed up with invite code',
-      topic: 'WELCOME2024',
-      time: '2 days ago',
-      type: 'signup'
-    }
-  ];
-
   return (
     <div className="p-4 lg:p-8 space-y-6">
       {/* Welcome */}
@@ -93,7 +113,7 @@ export function AdminHome({ user }: AdminHomeProps) {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, index) => {
+        {statCards.map((stat, index) => {
           const Icon = stat.icon;
           const colorClasses = getColorClasses(stat.color);
           return (
@@ -105,7 +125,6 @@ export function AdminHome({ user }: AdminHomeProps) {
               </div>
               <div className="text-3xl text-gray-900 mb-1">{stat.value}</div>
               <p className="text-gray-600 text-sm mb-1">{stat.label}</p>
-              <p className="text-xs text-gray-500">{stat.change}</p>
             </div>
           );
         })}
@@ -115,13 +134,28 @@ export function AdminHome({ user }: AdminHomeProps) {
       <section className="bg-white rounded-xl p-6 shadow-sm">
         <h2 className="text-gray-900 mb-4">Quick Actions</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button className="px-4 py-3 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-colors">
+          <button
+            type="button"
+            onClick={() => setActiveTab('topics')}
+            className="px-4 py-3 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-colors"
+            title="Create new topic"
+          >
             Create New Topic
           </button>
-          <button className="px-4 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors">
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className="px-4 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors"
+            title="Generate invite code"
+          >
             Generate Invite Code
           </button>
-          <button className="px-4 py-3 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-colors">
+          <button
+            type="button"
+            onClick={() => setActiveTab('users')}
+            className="px-4 py-3 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-colors"
+            title="View all users"
+          >
             View All Users
           </button>
         </div>
@@ -150,7 +184,7 @@ export function AdminHome({ user }: AdminHomeProps) {
                   <span className="text-gray-600"> {activity.action}</span>
                 </p>
                 <p className="text-sm text-gray-600 mt-1">{activity.topic}</p>
-                <p className="text-xs text-gray-500 mt-1">{activity.time}</p>
+                <p className="text-xs text-gray-500 mt-1">{new Date(activity.time).toLocaleString()}</p>
               </div>
             </div>
           ))}
@@ -162,15 +196,15 @@ export function AdminHome({ user }: AdminHomeProps) {
         <h2 className="text-gray-900 mb-4">This Week's Summary</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="text-center p-4 bg-gray-50 rounded-lg">
-            <div className="text-2xl text-gray-900 mb-1">142</div>
+            <div className="text-2xl text-gray-900 mb-1">{analyticsSummary.lessonsViewed}</div>
             <p className="text-sm text-gray-600">Lessons Viewed</p>
           </div>
           <div className="text-center p-4 bg-gray-50 rounded-lg">
-            <div className="text-2xl text-gray-900 mb-1">87</div>
+            <div className="text-2xl text-gray-900 mb-1">{analyticsSummary.quizzesCompleted}</div>
             <p className="text-sm text-gray-600">Quizzes Completed</p>
           </div>
           <div className="text-center p-4 bg-gray-50 rounded-lg">
-            <div className="text-2xl text-gray-900 mb-1">18</div>
+            <div className="text-2xl text-gray-900 mb-1">{analyticsSummary.topicsCompleted}</div>
             <p className="text-sm text-gray-600">Topics Completed</p>
           </div>
         </div>

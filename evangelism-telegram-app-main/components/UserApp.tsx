@@ -53,7 +53,7 @@ export function UserApp({ user, onUserCreate, onLogout, messages, onSendMessage,
     <div className="min-h-screen bg-gray-50 pb-20">
       {/* Content */}
       <div className="max-w-2xl mx-auto">
-        {activeTab === 'home' && <UserHome user={user} />}
+        {activeTab === 'home' && <UserHome user={user} setActiveTab={setActiveTab} />}
         {activeTab === 'topics' && <UserTopics user={user} />}
         {activeTab === 'progress' && <UserProgress user={user} />}
         {activeTab === 'contact' && (
@@ -63,7 +63,7 @@ export function UserApp({ user, onUserCreate, onLogout, messages, onSendMessage,
             onSendMessage={onSendMessage} 
           />
         )}
-        {activeTab === 'profile' && <UserProfile user={user} onLogout={onLogout} />}
+        {activeTab === 'profile' && <UserProfile user={user} onLogout={onLogout} setActiveTab={setActiveTab} />}
       </div>
 
       {/* Bottom Navigation */}

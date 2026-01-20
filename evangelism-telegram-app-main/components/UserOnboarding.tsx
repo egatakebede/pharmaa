@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Heart, Users, BookOpen, Check, ArrowRight } from 'lucide-react';
 import { User } from '../types';
+import { Logo } from './Logo';
 
 interface UserOnboardingProps {
   onComplete: () => void;
@@ -102,9 +103,12 @@ export function UserOnboarding({ onComplete, user }: UserOnboardingProps) {
 
         {/* Content */}
         <div className="text-center space-y-4">
-          <div className={`w-20 h-20 ${colors.bg} rounded-full flex items-center justify-center mx-auto`}>
-            <Icon className={`w-10 h-10 ${colors.text}`} />
-          </div>
+          {currentStep === 0 && <Logo size="lg" className="mx-auto" />}
+          {currentStep > 0 && (
+            <div className={`w-20 h-20 ${colors.bg} rounded-full flex items-center justify-center mx-auto`}>
+              <Icon className={`w-10 h-10 ${colors.text}`} />
+            </div>
+          )}
 
           <div className="space-y-2">
             <h2 className="text-gray-900">{step.title}</h2>

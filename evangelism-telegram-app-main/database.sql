@@ -5,6 +5,7 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE,
+    password_hash VARCHAR(255),
     telegram_id BIGINT UNIQUE,
     role VARCHAR(20) DEFAULT 'user' CHECK (role IN ('admin', 'user')),
     language VARCHAR(5) DEFAULT 'en' CHECK (language IN ('en', 'am', 'om', 'ti')),
@@ -94,9 +95,9 @@ CREATE INDEX idx_messages_user_id ON messages(user_id);
 CREATE INDEX idx_messages_read ON messages(read);
 CREATE INDEX idx_admin_logs_admin_id ON admin_logs(admin_id);
 
--- Insert seed data
-INSERT INTO users (id, name, email, role, onboarding_complete) VALUES 
-('550e8400-e29b-41d4-a716-446655440000', 'Admin User', 'admin@example.com', 'admin', true);
+-- Insert seed data with hashed password for Admin@2024!
+INSERT INTO users (id, name, email, role, onboarding_complete, password_hash) VALUES 
+('550e8400-e29b-41d4-a716-446655440000', 'Admin User', 'egatakebede7@gmail.com', 'admin', true, '$2b$12$LQv3c1yqBwLFaAK4kDTXiuGiVcvlhryQgTN9BfS1yNjXzRZN8kGjO');
 
 INSERT INTO invite_codes (code, type, usage_type, max_uses, created_by) VALUES 
 ('ADMIN2024', 'admin', 'single', 1, '550e8400-e29b-41d4-a716-446655440000'),

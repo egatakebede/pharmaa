@@ -118,8 +118,10 @@ export function QuizComponent({ topic, user, onClose, onComplete }: QuizComponen
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={onClose}
               className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              title="Go back to lesson"
             >
               <ArrowLeft className="w-5 h-5 text-gray-700" />
             </button>

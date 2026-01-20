@@ -7,7 +7,7 @@ import { mockTopics } from './data/mockTopics';
 import { initialMessages } from './data/mockMessages';
 import { io } from 'socket.io-client';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 const socket = io(API_URL);
 
 function App() {
@@ -72,25 +72,10 @@ function App() {
     }
   };
 
-  const handleAdminLogin = async (email: string, password: string) => {
-    try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      
-      if (!response.ok) {
-        throw new Error('Invalid credentials');
-      }
-      
-      const data = await response.json();
-      localStorage.setItem('auth_token', data.token);
-      setCurrentUser(data.user);
-      setView('admin-app');
-    } catch (error) {
-      throw error;
-    }
+  const handleAdminLogin = async (user: any) => {
+    console.log('Login successful, user:', user);
+    setCurrentUser(user);
+    setView(user.role === 'admin' ? 'admin-app' : 'user-app');
   };
 
   const handleUserLogin = async (name: string, language: 'en' | 'am' | 'om' | 'ti', inviteCode: string) => {
@@ -169,18 +154,44 @@ function App() {
     }
   };
 
-  const handleReplyMessage = (messageId: string, replyContent: string) => {
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId 
-        ? { ...msg, reply: replyContent, replyTimestamp: new Date().toISOString(), read: true }
-        : msg
-    ));
+  const handleReplyMessage = async (messageId: string, replyContent: string) => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const response = await fetch(`${API_URL}/messages/${messageId}/reply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ reply: replyContent })
+      });
+
+      if (response.ok) {
+        const updatedMessage = await response.json();
+        setMessages(prev => prev.map(msg =>
+          msg.id === messageId ? updatedMessage : msg
+        ));
+      }
+    } catch (error) {
+      console.error('Failed to send reply:', error);
+    }
   };
 
-  const handleMarkRead = (messageId: string) => {
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId ? { ...msg, read: true } : msg
-    ));
+  const handleMarkRead = async (messageId: string) => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      await fetch(`${API_URL}/messages/${messageId}/read`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      setMessages(prev => prev.map(msg => 
+        msg.id === messageId ? { ...msg, read: true } : msg
+      ));
+    } catch (error) {
+      console.error('Failed to mark message as read:', error);
+    }
   };
 
   if (view === 'landing') {
@@ -193,18 +204,12 @@ function App() {
           </div>
           
           <div className="space-y-4 pt-8">
-            <button
-              onClick={() => setView('user-app')}
-              className="w-full bg-orange-600 text-white py-4 px-6 rounded-xl hover:bg-orange-700 transition-all shadow-lg hover:shadow-orange-200 transform hover:-translate-y-1 font-semibold text-lg"
-            >
-              Start Learning
-            </button>
-            
+
             <button
               onClick={() => setView('admin-login')}
               className="w-full bg-white text-gray-700 py-4 px-6 rounded-xl hover:bg-gray-50 transition-all shadow-sm border border-gray-200 font-medium"
             >
-              Admin Login
+              Login
             </button>
           </div>
         </div>

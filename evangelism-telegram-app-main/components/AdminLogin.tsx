@@ -1,30 +1,144 @@
 import { useState } from 'react';
-import { ArrowLeft, Lock, AlertCircle } from 'lucide-react';
+import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { Logo } from './Logo';
+import { OTPVerification } from './OTPVerification';
+import { auth, googleProvider, signInWithPopup } from '../services/firebase';
 
 interface AdminLoginProps {
-  onLogin: (email: string, password: string) => void;
+  onLogin: (user: any) => void;
   onBack: () => void;
 }
 
 export function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
+  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [userId, setUserId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    setError('');
+    
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const user = result.user;
+      const idToken = await user.getIdToken();
+      
+      console.log('Sending token to server...');
+      const response = await fetch('http://localhost:3001/auth/google-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      
+      console.log('Response status:', response.status);
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Google login failed');
+      }
+      
+      const data = await response.json();
+      localStorage.setItem('auth_token', data.token);
+      onLogin(data.user);
+    } catch (err: any) {
+      console.error('Google sign-in error:', err);
+      setError(err.message || 'Google login failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
     
     try {
-      onLogin(email, password);
+      const response = await fetch('http://localhost:3001/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = 'Login failed';
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.error || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        throw new Error(errorMessage);
+      }
+      
+      const data = await response.json();
+      
+      if (data.requiresOTP) {
+        setUserId(data.userId);
+        if (data.devOTP) {
+          alert(`DEV MODE - Your OTP is: ${data.devOTP}`);
+        }
+        setStep('otp');
+      } else {
+        onLogin(data.user);
+      }
     } catch (err: any) {
-      setError(err.message || "Failed to login");
+      setError(err.message || 'Login failed');
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleOTPVerify = async (otp: string) => {
+    setIsLoading(true);
+    setError('');
+    
+    try {
+      const response = await fetch('http://localhost:3001/auth/verify-login-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = 'OTP verification failed';
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.error || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        throw new Error(errorMessage);
+      }
+      
+      const data = await response.json();
+      
+      localStorage.setItem('auth_token', data.token);
+      onLogin(data.user);
+    } catch (err: any) {
+      setError(err.message || 'OTP verification failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (step === 'otp') {
+    return (
+      <OTPVerification
+        email={email}
+        userId={userId}
+        onVerify={handleOTPVerify}
+        onBack={() => setStep('credentials')}
+        isLoading={isLoading}
+        error={error}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-amber-50 flex items-center justify-center p-4">
@@ -35,16 +149,14 @@ export function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
         </button>
 
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto">
-            <Lock className="w-8 h-8 text-orange-600" />
-          </div>
-          <h2 className="text-gray-900">Admin Login</h2>
+          <Logo size="lg" className="mx-auto" />
+          <h2 className="text-gray-900">Login</h2>
           <p className="text-gray-600 text-sm">
-            Access your admin dashboard
+            Access your dashboard
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleCredentialsSubmit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm text-gray-700 mb-2">
               Email
@@ -54,7 +166,7 @@ export function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@example.com (use: admin@example.com / admin123)"
+              placeholder="egatakebede7@gmail.com"
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               required
             />
@@ -75,6 +187,16 @@ export function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
             />
           </div>
 
+          <div className="text-right">
+            <button
+              type="button"
+              className="text-sm text-orange-600 hover:text-orange-700"
+              onClick={() => alert('Contact admin for password reset')}
+            >
+              Forgot Password?
+            </button>
+          </div>
+
           {error && (
             <div className="flex gap-2 p-3 bg-red-50 border border-red-200 rounded-xl">
               <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -87,7 +209,31 @@ export function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
             disabled={isLoading}
             className="w-full bg-orange-500 text-white py-3 px-6 rounded-xl hover:bg-orange-600 transition-colors disabled:bg-gray-300"
           >
-            {isLoading ? 'Logging in...' : 'Sign In'}
+            {isLoading ? 'Sending Code...' : 'Continue'}
+          </button>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-300"></div>
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-2 bg-white text-gray-500">Or</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isLoading}
+            className="w-full flex items-center justify-center gap-2 bg-white border border-gray-300 text-gray-700 py-3 px-6 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
+          >
+            <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            Continue with Google
           </button>
         </form>
       </div>

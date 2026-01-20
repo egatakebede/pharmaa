@@ -1,37 +1,22 @@
-const pg = require('pg');
-const fs = require('fs');
-const path = require('path');
-
-const { Pool } = pg;
-
-// Database connection
-const pool = new Pool({
-  user: 'postgres',
-  host: 'localhost',
-  database: 'evangelism',
-  password: 'password',
-  port: 5432,
-});
+import sqlite3 from 'sqlite3';
+import { open } from 'sqlite';
+import fs from 'fs';
 
 async function setupDatabase() {
   try {
-    console.log('Setting up database...');
-    
-    // Read SQL file
-    const sqlFile = fs.readFileSync(path.join(__dirname, 'database.sql'), 'utf8');
-    
-    // Execute SQL
-    await pool.query(sqlFile);
-    
-    console.log('Database setup completed successfully!');
-    console.log('Default admin credentials:');
-    console.log('Email: admin@example.com');
-    console.log('Password: admin123');
-    
+    const db = await open({
+      filename: './evangelism.db',
+      driver: sqlite3.Database
+    });
+
+    const schema = fs.readFileSync('./database-sqlite.sql', 'utf8');
+    await db.exec(schema);
+
+    console.log('Database setup completed successfully');
+    await db.close();
   } catch (error) {
-    console.error('Database setup failed:', error.message);
-  } finally {
-    await pool.end();
+    console.error('Database setup failed:', error);
+    process.exit(1);
   }
 }
 

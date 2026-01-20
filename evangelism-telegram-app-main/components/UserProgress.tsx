@@ -9,10 +9,29 @@ interface UserProgressProps {
 
 export function UserProgress({ user }: UserProgressProps) {
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
   useEffect(() => {
     api.getTopics().then(setTopics).catch(console.error);
-  }, []);
+
+    const fetchRecentActivity = async () => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await fetch(`/users/${user.id}/recent-activity`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setRecentActivity(data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch recent activity:', error);
+      }
+    };
+    fetchRecentActivity();
+  }, [user.id]);
 
   const assignedTopics = topics.filter(t => user.assignedTopics.includes(t.id));
   const completedCount = Object.keys(user.progress).filter(id => user.progress[id] === 100).length;
@@ -151,23 +170,24 @@ export function UserProgress({ user }: UserProgressProps) {
         <section className="space-y-3">
           <h2 className="text-gray-900">Recent Activity</h2>
           <div className="bg-white rounded-xl divide-y divide-gray-100">
-            <div className="p-4 flex items-center gap-3">
-              <div className="w-2 h-2 bg-green-500 rounded-full" />
-              <div className="flex-1">
-                <p className="text-gray-900 text-sm">Completed quiz</p>
-                <p className="text-xs text-gray-500">Introduction to Faith Sharing</p>
+            {recentActivity.length > 0 ? (
+              recentActivity.map((activity: any, index: number) => (
+                <div key={index} className="p-4 flex items-center gap-3">
+                  <div className={`w-2 h-2 rounded-full ${
+                    activity.type === 'completion' ? 'bg-green-500' : 'bg-orange-500'
+                  }`} />
+                  <div className="flex-1">
+                    <p className="text-gray-900 text-sm">{activity.type === 'completion' ? 'Completed topic' : 'Completed quiz'}</p>
+                    <p className="text-xs text-gray-500">{activity.topic}</p>
+                  </div>
+                  <span className="text-xs text-gray-500">{new Date(activity.time).toLocaleDateString()}</span>
+                </div>
+              ))
+            ) : (
+              <div className="p-4 text-center text-gray-500 text-sm">
+                No recent activity
               </div>
-              <span className="text-xs text-gray-500">2 days ago</span>
-            </div>
-            
-            <div className="p-4 flex items-center gap-3">
-              <div className="w-2 h-2 bg-orange-500 rounded-full" />
-              <div className="flex-1">
-                <p className="text-gray-900 text-sm">Started topic</p>
-                <p className="text-xs text-gray-500">The Power of Personal Testimony</p>
-              </div>
-              <span className="text-xs text-gray-500">5 days ago</span>
-            </div>
+            )}
           </div>
         </section>
       </div>
